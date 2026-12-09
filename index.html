@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phimart Interactive Analytics Dashboard</title>
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">Φ</div>
+    <div>
+      <h1>Phimart Analytics</h1>
+      <p class="sub">PHI Mini Market · data penjualan 2008 · sumber: <span id="srcName">phi_minimart.sql</span></p>
+    </div>
+  </div>
+  <div class="db-status" id="dbStatus" title="Status database">memuat…</div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Navigasi dashboard">
+  <button role="tab" class="tab active" data-tab="overview" aria-selected="true">Overview</button>
+  <button role="tab" class="tab" data-tab="produk" aria-selected="false">Produk &amp; Kategori</button>
+  <button role="tab" class="tab" data-tab="karyawan" aria-selected="false">Karyawan</button>
+  <button role="tab" class="tab" data-tab="penjualan" aria-selected="false">Penjualan</button>
+  <button role="tab" class="tab" data-tab="inferensia" aria-selected="false">Analisis Inferensia</button>
+</nav>
+
+<section class="filterbar" aria-label="Filter">
+  <div class="f-item"><label for="fStart">Dari</label><input type="date" id="fStart"></div>
+  <div class="f-item"><label for="fEnd">Sampai</label><input type="date" id="fEnd"></div>
+  <div class="f-item"><label>Cabang</label><div class="ms" id="fCabang" data-key="cabang"></div></div>
+  <div class="f-item"><label>Kategori</label><div class="ms" id="fKategori" data-key="kategori"></div></div>
+  <div class="f-item"><label>Produk</label><div class="ms" id="fProduk" data-key="produk"></div></div>
+  <div class="f-item"><label>Satuan</label><div class="ms" id="fSatuan" data-key="satuan"></div></div>
+  <div class="f-actions">
+    <button class="btn ghost" id="btnReset" type="button">Reset filter</button>
+  </div>
+  <div class="chips" id="activeChips" aria-live="polite"></div>
+</section>
+
+<main>
+  <!-- ======================= OVERVIEW ======================= -->
+  <section class="panel active" id="tab-overview" role="tabpanel">
+    <div class="kpis" id="kpiGrid"></div>
+    <div class="grid g-2-1">
+      <article class="card">
+        <header class="card-h"><h2>Total penjualan per bulan</h2>
+          <div class="seg" id="monthlyMode"><button class="on" data-v="total">Total</button><button data-v="cabang">Per cabang</button></div></header>
+        <div class="chart" id="chMonthly"></div>
+        <p class="note">Nilai = jumlah_pembelian × harga berlaku (kode produk + cabang + tanggal berlaku terakhir ≤ tanggal transaksi).</p>
+      </article>
+      <article class="card">
+        <header class="card-h"><h2>Distribusi per kategori</h2></header>
+        <div class="chart" id="chKategori"></div>
+      </article>
+    </div>
+    <div class="grid g-1-1">
+      <article class="card">
+        <header class="card-h"><h2>Top 10 produk (nilai penjualan)</h2></header>
+        <div class="chart tall" id="chTop10"></div>
+      </article>
+      <article class="card">
+        <header class="card-h"><h2>Performa cabang</h2></header>
+        <div class="chart short" id="chCabang"></div>
+        <div class="table-wrap"><table class="tbl" id="tblCabang"></table></div>
+      </article>
+    </div>
+    <div class="grid g-2-1">
+      <article class="card">
+        <header class="card-h"><h2>Peta persebaran performa cabang per kota</h2>
+          <div class="seg" id="mapLayer"><button class="on" data-v="all">Semua kota</button><button data-v="aktif">Kota aktif</button></div></header>
+        <div id="map" class="map"></div>
+        <div class="map-legend" id="mapLegend"></div>
+        <p class="note" id="mapNote"></p>
+      </article>
+      <article class="card">
+        <header class="card-h"><h2>Insight otomatis</h2></header>
+        <ul class="insights" id="insightList"></ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- ======================= PRODUK ======================= -->
+  <section class="panel" id="tab-produk" role="tabpanel">
+    <article class="card">
+      <header class="card-h"><h2>Ringkasan per satuan (kode_satuan)</h2></header>
+      <p class="note warn">Kuantitas hanya dijumlahkan di dalam satuan yang sama. Kuantitas satuan = jumlah_pembelian × unit (mis. mie instant: 1 kotak = 40 bks).</p>
+      <div class="satuan-cards" id="satuanCards"></div>
+    </article>
+    <div class="grid g-1-1">
+      <article class="card">
+        <header class="card-h"><h2>Kuantitas pembelian per bulan</h2>
+          <div class="inline-ctl"><label for="satuanFokus">Satuan</label><select id="satuanFokus"></select></div></header>
+        <div class="chart tall" id="chQtyMonth"></div>
+      </article>
+      <article class="card">
+        <header class="card-h"><h2>Kuantitas per produk × bulan (satuan terpilih)</h2></header>
+        <div class="chart tall" id="chQtyHeat"></div>
+      </article>
+    </div>
+    <div class="grid g-1-1">
+      <article class="card">
+        <header class="card-h"><h2>Performa kategori per bulan</h2></header>
+        <div class="chart" id="chKatMonth"></div>
+      </article>
+      <article class="card">
+        <header class="card-h"><h2>Harga rata-rata tertimbang per bulan</h2>
+          <div class="inline-ctl"><label for="hargaProduk">Produk</label><select id="hargaProduk"></select></div></header>
+        <div class="chart" id="chHarga"></div>
+      </article>
+    </div>
+    <article class="card">
+      <header class="card-h"><h2>Heatmap nilai penjualan produk × bulan</h2></header>
+      <div class="chart xtall" id="chProdHeat"></div>
+    </article>
+    <article class="card">
+      <header class="card-h"><h2>Ranking produk</h2><span class="hint">Klik judul kolom untuk mengurutkan</span></header>
+      <div class="table-wrap scroll"><table class="tbl sortable" id="tblRanking"></table></div>
+    </article>
+  </section>
+
+  <!-- ======================= KARYAWAN ======================= -->
+  <section class="panel" id="tab-karyawan" role="tabpanel">
+    <div class="kpis small" id="kpiKaryawan"></div>
+    <div class="grid g-1-1">
+      <article class="card">
+        <header class="card-h"><h2>Distribusi karyawan per cabang &amp; jenis kelamin</h2></header>
+        <div class="chart short" id="chDistKar"></div>
+      </article>
+      <article class="card">
+        <header class="card-h"><h2>Perbandingan berdasarkan jenis kelamin (deskriptif)</h2></header>
+        <div class="table-wrap"><table class="tbl" id="tblGender"></table></div>
+        <p class="note">Rata-rata ikut dipengaruhi kasir dengan baris anomali; median lebih tahan terhadap pencilan. Tabel ini deskriptif, bukan uji sebab-akibat.</p>
+      </article>
+    </div>
+    <article class="card">
+      <header class="card-h"><h2>Aktivitas kasir: jumlah baris detail</h2></header>
+      <div class="chart" id="chKasir"></div>
+    </article>
+    <div class="grid g-1-1">
+      <article class="card">
+        <header class="card-h"><h2>Sebaran baris per hari per kasir</h2></header>
+        <div class="chart tall" id="chKasirBox"></div>
+      </article>
+      <article class="card">
+        <header class="card-h"><h2>Heatmap aktivitas kasir × bulan</h2></header>
+        <div class="chart tall" id="chKasirHeat"></div>
+      </article>
+    </div>
+    <article class="card">
+      <header class="card-h"><h2>Catatan data karyawan</h2></header>
+      <ul class="insights" id="karCatatan"></ul>
+    </article>
+    <article class="card">
+      <header class="card-h"><h2>Tabel kasir</h2><span class="hint">Klik judul kolom untuk mengurutkan</span></header>
+      <div class="table-wrap scroll"><table class="tbl sortable" id="tblKasir"></table></div>
+    </article>
+  </section>
+
+  <!-- ======================= PENJUALAN ======================= -->
+  <section class="panel" id="tab-penjualan" role="tabpanel">
+    <article class="card">
+      <header class="card-h"><h2>Tren penjualan harian</h2></header>
+      <div class="chart" id="chDaily"></div>
+    </article>
+    <div class="grid g-2-1">
+      <article class="card">
+        <header class="card-h"><h2>Performa cabang per bulan</h2></header>
+        <div class="chart" id="chCabMonth"></div>
+      </article>
+      <article class="card">
+        <header class="card-h"><h2>Rata-rata penjualan per hari dalam seminggu</h2></header>
+        <div class="chart" id="chDow"></div>
+      </article>
+    </div>
+    <div class="grid g-1-1">
+      <article class="card">
+        <header class="card-h"><h2>Komposisi kategori per cabang</h2></header>
+        <div class="chart" id="chCabKat"></div>
+      </article>
+      <article class="card">
+        <header class="card-h"><h2>Kota dengan transaksi</h2></header>
+        <div class="table-wrap"><table class="tbl" id="tblKota"></table></div>
+        <p class="note" id="kotaNote"></p>
+      </article>
+    </div>
+    <article class="card">
+      <header class="card-h"><h2>Analisis provinsi: cabang terdaftar vs nilai penjualan</h2></header>
+      <div class="chart xtall" id="chProv"></div>
+      <p class="note">Batang = jumlah cabang terdaftar di ms_cabang. Warna gelap = provinsi dengan nilai penjualan lebih tinggi; provinsi tanpa transaksi diberi warna paling terang.</p>
+    </article>
+    <article class="card">
+      <header class="card-h"><h2>Tabel detail penjualan</h2>
+        <div class="inline-ctl">
+          <input type="search" id="detailSearch" placeholder="Cari produk, cabang, kasir, kategori, tanggal…">
+          <select id="detailSize"><option>10</option><option selected>25</option><option>50</option><option>100</option></select>
+        </div></header>
+      <div class="table-wrap scroll"><table class="tbl sortable-server" id="tblDetail"></table></div>
+      <div class="pager" id="pager"></div>
+    </article>
+  </section>
+
+  <!-- ======================= INFERENSIA ======================= -->
+  <section class="panel" id="tab-inferensia" role="tabpanel">
+    <article class="card">
+      <header class="card-h"><h2>Analisis inferensia</h2>
+        <div class="inline-ctl"><label for="alphaSel">α (alpha)</label>
+          <select id="alphaSel"><option value="0.01">0,01</option><option value="0.05" selected>0,05</option><option value="0.1">0,10</option></select></div></header>
+      <ul class="insights" id="infNotes"></ul>
+      <p class="note">Hasil dihitung ulang dari database untuk filter aktif. Metode dipilih otomatis berdasarkan uji asumsi.</p>
+    </article>
+    <div id="infList"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Phimart Interactive Analytics Dashboard · Flask + SQLite + Plotly.js + Leaflet/OpenStreetMap</span>
+  <span id="footImport"></span>
+</footer>
+
+<div class="loading" id="loading" hidden><div class="spinner"></div><span>Memuat data…</span></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="/static/vendor/plotly.min.js"></script>
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>

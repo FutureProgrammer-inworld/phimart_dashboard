@@ -1,0 +1,18 @@
+# Lingkungan Python
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+
+# Konfigurasi lokal
+.env
+
+# File sementara importer
+data/phi_minimart.db
+*.log
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

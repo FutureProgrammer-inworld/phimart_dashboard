@@ -126,6 +126,9 @@ def prepare_database(force: bool = False) -> None:
         sys.exit(2)
     print(f"[app] Database siap ({time.time() - t:.1f} detik): {DB_PATH}")
 
+if __name__ != "__main__":
+    # Dijalankan oleh gunicorn (Render): pastikan database ada & valid
+    prepare_database()
 
 if __name__ == "__main__":
     for _s in (sys.stdout, sys.stderr):
@@ -142,3 +145,5 @@ if __name__ == "__main__":
     ds.master()  # pemanasan cache master data
     print(f"[app] Buka http://{args.host}:{args.port} di browser. Tekan CTRL+C untuk berhenti.")
     app.run(host=args.host, port=args.port, debug=os.getenv("FLASK_DEBUG") == "1", use_reloader=False)
+
+
